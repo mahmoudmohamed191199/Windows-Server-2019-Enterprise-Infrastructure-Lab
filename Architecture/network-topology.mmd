@@ -1,0 +1,25 @@
+flowchart TB
+    HOST["Physical Host<br/>Windows host machine"]
+    VMNET["VMware Workstation<br/>Host-Only Network<br/>192.168.1.0/24"]
+
+    HOST --- VMNET
+
+    VMNET --- PDC["PDC<br/>192.168.1.2/24<br/>Windows Server 2019"]
+    VMNET --- ADC["ADC<br/>192.168.1.3<br/>Additional Domain Controller"]
+    VMNET --- CLIENT["Domain-joined client<br/>DHCP address"]
+
+    PDC --> ADDS["AD DS<br/>FINAL.LOCAL"]
+    PDC --> DNS["DNS"]
+    PDC --> DHCP["DHCP scope"]
+    PDC --> IIS["IIS"]
+    PDC --> HYPERV["Hyper-V host"]
+
+    ADC --> ADDC["Additional DC / DNS"]
+    ADC --> DHCPFO["DHCP failover partner"]
+    ADC --> REPLICA["Hyper-V Replica target"]
+    ADC --> BACKUP["Backup destination"]
+
+    HYPERV -. "Replica for hosted VM" .-> REPLICA
+
+    NOTE["Gateway value in original brief: 192.168.1.1<br/>Device identity not yet verified"]
+    VMNET --- NOTE
