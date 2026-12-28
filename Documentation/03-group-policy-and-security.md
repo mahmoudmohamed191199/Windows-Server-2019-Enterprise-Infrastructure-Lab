@@ -1,168 +1,135 @@
 # 03 – Group Policy and Account Security
 
-## 1. Overview
+## What I configured
 
-This document describes the Group Policy and account-security controls configured in the Windows Server 2019 lab.
+I used Group Policy to manage a set of domain security and usability settings centrally. The policies recorded for this lab cover password requirements, account lockout, remote access and support, and restrictions on selected Windows features.
 
-Group Policy was used to apply centralized settings to domain users and computers instead of configuring each machine individually. The policies covered password requirements, account lockout, remote support, Remote Desktop, and restrictions on selected Windows features.
+The values below are the settings used in this lab. They are not presented as a recommended security baseline for every organization.
 
-> **Documentation note:** The settings below reflect the lab configuration recorded for this project. Exact GPO display names, links, Organizational Unit scope, security-filtering entries, and test evidence have not yet been recorded. They are intentionally not invented.
+## Password policy
 
-## 2. Password Policy
-
-The domain password policy was configured with the following values:
-
-| Setting | Configured value |
+| Setting | Lab value |
 |---|---:|
 | Maximum password age | 60 days |
 | Minimum password length | 6 characters |
 | Password complexity | Enabled |
-| Enforce password history | 3 passwords |
+| Password history | 3 passwords |
 
-### Purpose
+I configured these values to practise managing domain password requirements through Group Policy.
 
-- **Maximum password age:** defines how long a password can remain in use before it must be changed.
-- **Minimum password length:** sets the minimum number of characters accepted.
-- **Password complexity:** requires passwords to meet Windows complexity rules.
-- **Password history:** prevents immediate reuse of the three previous passwords.
+A production environment should use a password policy based on its security requirements and current guidance. In particular, the six-character minimum used in this exercise should not be copied as a modern production baseline.
 
-### Administrative note
+## Account lockout
 
-These are the values used in this lab, not a universal production-security recommendation. In a production environment, password length, password expiration, MFA, and banned-password controls should be selected according to the organization's security policy and current guidance.
-
-## 3. Account Lockout Policy
-
-The account lockout settings recorded for the lab are:
-
-| Setting | Configured value |
+| Setting | Lab value |
 |---|---:|
-| Account lockout threshold | 4 invalid attempts |
-| Account lockout duration | 1 hour |
-| Reset account lockout counter after | Not recorded |
+| Lockout threshold | 4 invalid attempts |
+| Lockout duration | 1 hour |
+| Reset counter after | Not recorded |
 
-### Purpose
+The lockout policy limits repeated attempts against an account. The counter-reset interval was not captured in my notes, so I have left it open rather than guessing.
 
-Account lockout helps reduce repeated password-guessing attempts against domain accounts. The threshold determines how many failed sign-in attempts trigger a lockout, while the duration determines how long the account remains locked.
-
-The counter-reset interval was not captured in the project notes and should be added only after checking the actual policy.
-
-## 4. Remote Access and Support Policies
+## Remote Desktop and Remote Assistance
 
 ### Remote Desktop
 
-Remote Desktop access was enabled for domain computers through Group Policy.
+I enabled Remote Desktop for domain computers through Group Policy.
 
-**Administrative considerations:**
-- Access should be limited to authorized users and support personnel.
-- Windows Firewall must allow the required Remote Desktop traffic.
-- Network-level access and user membership should be reviewed together.
-- Remote Desktop should not be exposed directly to untrusted networks.
+When reviewing this configuration, I would also check:
+- Which users or groups are allowed to sign in through Remote Desktop Services.
+- Whether Windows Firewall allows the required traffic.
+- Which computers receive the policy.
+- Whether remote access is limited to the intended network.
 
 ### Remote Assistance
 
-Remote Assistance was enabled, and the **IT** group was assigned as the helper group.
+I enabled Remote Assistance and assigned the `IT` group as the helper group.
 
-This provides a controlled support path for authorized IT personnel to assist users. The exact helper configuration and user-consent behavior should be confirmed against the deployed policy before being documented in greater detail.
+This was intended to give the IT team a controlled way to assist users. The exact helper policy and user-consent behavior should be checked in the Group Policy Management Console before documenting those details.
 
-## 5. User and Computer Restrictions
+## Windows feature restrictions
 
-The lab included restrictions on the following Windows features:
+The lab also included restrictions on selected Windows features:
 
-| Restricted feature | Documented result |
+| Feature | Recorded configuration |
 |---|---|
 | External storage | Access restricted |
 | Task Manager | Access restricted |
 | Control Panel | Access restricted |
 
-These restrictions were applied through Group Policy. The exact policy setting names, whether the external-storage restriction targeted all removable-storage classes or a specific device category, and the target user/computer scope have not yet been recorded.
+The exact policy names and scope were not retained. In particular, the removable-storage setting should be checked to confirm whether it applied to all removable-storage classes or only a specific category.
 
-## 6. Group Policy Design and Scope
+## GPO scope and links
 
-For a maintainable domain environment, policy objects should be named clearly and linked at the appropriate domain or OU level.
+A policy's settings are only part of the configuration. Its link location, security filtering, and user/computer scope determine where it takes effect.
 
-The following implementation details remain to be confirmed from Group Policy Management Console (GPMC):
+I have not recorded the exact GPO names or links for this lab, so these details still need to be checked in Group Policy Management Console (GPMC).
 
-| Documentation item | Status |
+| Item to review in GPMC | Status |
 |---|---|
-| Exact GPO display names | To verify |
-| GPO link location (domain / OU) | To verify |
-| User or computer configuration | To verify per policy |
+| GPO display names | To verify |
+| Domain or OU links | To verify |
+| User or computer settings | To verify per policy |
 | Security filtering | To verify |
-| WMI filtering, if any | Not recorded |
-| Policy inheritance or enforcement changes | Not recorded |
-| Loopback processing, if any | Not recorded |
+| WMI filtering | Not recorded |
+| Enforced links or blocked inheritance | Not recorded |
+| Loopback processing | Not recorded |
 
-Do not infer that every policy was linked to every OU. Record the actual link and scope shown in GPMC.
+I have not assumed that every policy was linked to every OU.
 
-## 7. Validation and Troubleshooting
+## Checking policy application
 
-The following commands can be used to inspect policy application on a domain-joined Windows client. They are validation procedures; no successful output is claimed in this document until it has been captured.
+The commands below can be run on a domain-joined Windows client. They help confirm which policies are applied to that computer and user.
 
-### Refresh policy
-
-Run from an elevated Command Prompt:
-
+**Refresh policy**
 ```cmd
 gpupdate /force
 ```
 
-### View the effective Resultant Set of Policy
-
+**Display the applied Group Policy summary**
 ```cmd
 gpresult /r
 ```
 
-Generate an HTML report for easier review:
-
+**Save a report to the desktop**
 ```cmd
-gpresult /h "%USERPROFILE%\\Desktop\\gpresult.html"
+gpresult /h "%USERPROFILE%\Desktop\gpresult.html"
 ```
 
-### Open the Resultant Set of Policy console
-
+**Open Resultant Set of Policy**
 ```cmd
 rsop.msc
 ```
 
-### Generate a report for a named GPO
-
-Run in an elevated PowerShell session with the Group Policy module available:
+To list the GPOs and generate a report from PowerShell (with the Group Policy module installed):
 
 ```powershell
 Get-GPO -All
-Get-GPOReport -All -ReportType Html -Path "$env:USERPROFILE\\Desktop\\GPO-Report.html"
+Get-GPOReport -All -ReportType Html -Path "$env:USERPROFILE\Desktop\GPO-Report.html"
 ```
 
-### Suggested validation checklist
+### Validation checklist
 
-- [ ] Confirm the client is joined to the intended domain.
-- [ ] Run `gpupdate /force` on the test client.
-- [ ] Use `gpresult /r` to confirm which GPOs were applied and denied.
-- [ ] Review the HTML report for policy names and settings.
-- [ ] Test the intended restrictions with a standard domain user.
-- [ ] Confirm Remote Desktop access with an authorized account.
-- [ ] Confirm Remote Assistance helper configuration for the IT group.
-- [ ] Verify password and lockout behavior using a controlled test account.
-- [ ] Record the test date, computer, account type, expected result, and actual result.
+- [ ] Confirm the test client is joined to `FINAL.LOCAL`.
+- [ ] Run `gpupdate /force`.
+- [ ] Check applied and denied GPOs with `gpresult /r`.
+- [ ] Review the HTML report for the actual policy names and settings.
+- [ ] Test the restrictions with a standard domain account.
+- [ ] Test Remote Desktop with an authorized account.
+- [ ] Confirm the Remote Assistance helper configuration for the IT group.
+- [ ] Check password and lockout behavior with a dedicated test account.
+- [ ] Record the date, test computer, account type, expected result, and actual result.
 
-**Testing caution:** Do not deliberately trigger account lockout on an important or shared administrator account. Use a dedicated test account and ensure you know the unlock procedure.
+**Testing note:** Do not trigger account lockout on an important administrator account. Use a dedicated test account and make sure the unlock procedure is available.
 
-## 8. Operational Security Notes
+## Administration notes
 
-- Apply the principle of least privilege when granting remote access and support rights.
-- Avoid using privileged administrator accounts for routine client testing.
-- Keep GPOs focused and document their scope to reduce unintended side effects.
-- Review policy changes before linking them broadly.
-- Treat the lab's six-character minimum password length as a recorded lab setting, not a recommended baseline for a production environment.
-- Keep evidence free of real passwords, recovery codes, personal data, and other secrets.
+- Keep GPOs focused so it is easier to identify which setting caused an issue.
+- Apply policies at the correct domain or OU level and verify the result on a client.
+- Use least privilege when assigning remote access and support rights.
+- Avoid testing restrictions with a privileged account.
+- Treat the values in this lab as exercise settings, not a production security standard.
 
-## 9. Implementation Summary
+## Related documentation
 
-The lab centralized several Windows security and administration settings through Group Policy, including password policy, account lockout, remote access/support, and restrictions on selected Windows features.
-
-The configuration values listed above are documented from the project notes. Exact GPO metadata and validation results remain open documentation items and should be filled in only after checking the lab.
-
----
-
-**Environment:** Windows Server 2019 domain lab  
-**Related documentation:** [Active Directory](02-active-directory.md) | [Infrastructure Overview](01-infrastructure-overview.md)
+[Active Directory](02-active-directory.md) · [Infrastructure Overview](01-infrastructure-overview.md) · [DNS and DHCP](04-dns-and-dhcp.md)
