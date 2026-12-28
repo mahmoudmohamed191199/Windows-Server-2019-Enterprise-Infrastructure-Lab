@@ -1,76 +1,72 @@
 # 05 – File Services and Printing
 
-## 1. Overview
+## What I set up
 
-This lab implemented shared storage for departmental collaboration and general domain-user access. Access restrictions, file screening, storage quotas, and printer controls were also configured to practice common Windows Server file and print administration tasks.
+I created shared folders for the Dev and HR departments, along with a public share for domain users. I also configured file screening, a storage quota requirement, and restrictions for a shared printer.
 
-The exact share paths, share names, drive letter, and complete permission entries were not retained in the project notes. They are marked for verification rather than being invented.
+This part of the lab was useful for practising a common file-server task: giving people access to the folders they need without making every share open to everyone.
 
-## 2. Departmental File Shares
+Some implementation details, such as the final UNC paths and exact ACL entries, were not retained in my notes. I have left those details for verification rather than filling them in with examples that might not match the actual server.
 
-Separate shared folders were created for the **Dev** and **HR** departments.
+## Departmental shares
 
-The intended access behavior recorded for these folders was:
+I created separate shared folders for **Dev** and **HR**.
 
-- Relevant departmental users can create and edit files.
-- Users are prevented from deleting files.
-- Audio, video, and executable files are blocked from being added to the departmental folders.
+The recorded access behavior was:
+- Department users can create and edit files in their relevant share.
+- Users are restricted from deleting files.
+- Audio, video, and executable file types are blocked from the departmental folders.
 
-### Access-control design
+### Share and NTFS permissions
 
-Windows file access over SMB is evaluated using both share permissions and NTFS permissions. The effective access is the most restrictive combination of the two.
+Windows evaluates access through both SMB share permissions and NTFS permissions. The effective access is limited by the combination of the two.
 
-For a maintainable deployment, permissions should be assigned to security groups rather than individually to each user wherever possible. The exact groups and ACL entries used in this lab should be copied from the folder Security and Sharing tabs before documenting them as exact implementation details.
+For a maintainable setup, I would assign permissions to departmental security groups rather than adding individual users one by one. The exact group names and ACL entries should be copied from the Security and Sharing tabs on the original folders.
 
-### Preventing deletion
+The delete restriction needs particular care. NTFS permissions such as **Delete** on a file and **Delete subfolders and files** on its parent folder can affect the outcome. I would verify the actual ACL and test it with a standard domain account before claiming that deletion is fully blocked.
 
-A configuration that allows file creation and modification while preventing deletion needs careful NTFS permission design. Delete rights on the file and delete-child rights on the parent folder can affect the result. The actual ACL should be reviewed and tested with a standard domain account; do not assume that removing one visible permission completely prevents every form of deletion.
+## File screening
 
-## 3. File Screening
+I configured file screening on the departmental folders for these file categories:
 
-File screening was configured on the departmental folders to block the addition of:
+- Audio
+- Video
+- Executable
 
-- Audio files.
-- Video files.
-- Executable files.
+This was implemented as an FSRM file-screening task. The exact file groups, screen mode, exceptions, and notification settings were not captured.
 
-This is consistent with a File Server Resource Manager (FSRM) file-screening use case. The exact screen type (active or passive), file groups, exception list, and notification settings were not captured.
+An active screen can block a file operation, while a passive screen can log or notify without blocking it. The screen mode should be checked in File Server Resource Manager before describing the behavior as enforced.
 
-**Operational distinction:** An active screen can block a prohibited file operation, while a passive screen can log or notify without blocking it. Confirm the actual mode in FSRM before describing the behavior more specifically.
+## Public share
 
-## 4. Public Shared Folder
+I created a public shared folder for domain users and mapped it as a network drive.
 
-A public shared folder was created and mapped as a network drive for domain users.
-
-The recorded access and storage behavior is:
-
-| Item | Recorded configuration |
+| Item | Recorded setup |
 |---|---|
-| Audience | Domain users |
+| Intended users | Domain users |
 | Access | Edit files |
-| Mapping | Network drive |
-| Quota | 2 GB per user (recorded requirement; exact quota implementation to verify) |
+| Access method | Mapped network drive |
+| Quota | 2 GB per user (recorded requirement; implementation to confirm) |
 
-The drive letter, UNC path, quota threshold behavior, and whether the quota was implemented as a per-user quota or a folder quota should be confirmed from the original server.
+I still need to confirm the share's UNC path, mapped drive letter, and whether the 2 GB limit was configured as a per-user quota or a folder quota.
 
-## 5. Printer Configuration
+## Printer settings
 
-A printer was added for domain users with the following restrictions:
+I configured a printer for domain users with the following recorded settings:
 
 | Setting | Recorded configuration |
 |---|---|
 | Intended users | Domain users |
 | Print output | Black and white |
-| Availability window | 9:00 AM–4:30 PM |
+| Availability | 9:00 AM–4:30 PM |
 
-The printer name, print server/share name, driver, and exact mechanism used to enforce black-and-white output were not recorded. The availability schedule should be checked in the printer's Advanced properties or the relevant management interface.
+The printer name, share name, driver, and exact method used to enforce monochrome printing were not retained. The availability window should be checked in the printer's Advanced properties or the relevant print-management interface.
 
-## 6. Useful Administrative Checks
+## Commands to inspect the server
 
-### Inspect SMB shares
+Run these on the file or print server with suitable permissions.
 
-Run on the file server in PowerShell:
-
+**List SMB shares**
 ```powershell
 Get-SmbShare
 Get-SmbShareAccess -Name "<ShareName>"
@@ -78,72 +74,65 @@ Get-SmbShareAccess -Name "<ShareName>"
 
 Replace `<ShareName>` with the actual share name.
 
-### Inspect NTFS permissions
-
+**Review NTFS permissions**
 ```powershell
 Get-Acl "D:\Shares\<FolderName>" | Format-List
 ```
 
-Replace the example path with the actual folder path.
+Replace the example path with the real folder path.
 
-### Inspect FSRM file screens
-
-On a server with the File Server Resource Manager module:
-
+**List FSRM file screens and file groups**
 ```powershell
 Get-FsrmFileScreen
 Get-FsrmFileGroup
 ```
 
-### Inspect FSRM quotas
-
+**Review quotas**
 ```powershell
 Get-FsrmQuota
 ```
 
-### Inspect shared printers
-
+**List installed printers**
 ```powershell
 Get-Printer
 Get-Printer | Format-Table Name, ShareName, Shared, DriverName
 ```
 
-These are inspection commands. Their output should be captured from the lab before adding exact paths, ACLs, quota modes, or printer details to this document.
+These commands are for inspection. Their output should be checked before adding exact paths, permissions, quota scope, or printer details to this document.
 
-## 7. Validation Checklist
+## Validation checklist
 
-- [ ] Confirm the Dev and HR share names and UNC paths.
-- [ ] Review share permissions for each departmental share.
-- [ ] Review NTFS permissions and group assignments.
-- [ ] Test create, edit, and delete behavior using a standard user from the relevant department.
-- [ ] Test access using a user from a different department.
-- [ ] Confirm the file-screening mode and blocked file groups in FSRM.
-- [ ] Test a harmless sample file type that should be blocked; do not use real malware or unsafe executables.
-- [ ] Confirm the public share's UNC path and mapped drive letter.
+- [ ] Record the Dev and HR share names and UNC paths.
+- [ ] Review the SMB share permissions.
+- [ ] Review NTFS ACLs and group assignments.
+- [ ] Test create and edit access with the correct departmental account.
+- [ ] Test deletion behavior with a standard user.
+- [ ] Test that a user from another department cannot access restricted content.
+- [ ] Confirm the FSRM screen mode and blocked file groups.
+- [ ] Test with a harmless sample file; do not use malware or unsafe executables.
+- [ ] Record the public share path and mapped drive letter.
 - [ ] Confirm whether the 2 GB quota is per-user or folder-based.
-- [ ] Confirm printer access, black-and-white behavior, and the configured availability schedule.
+- [ ] Confirm printer access, monochrome output, and the availability schedule.
 
-## 8. Security and Operations Notes
+## Administration notes
 
-- Apply least privilege to both share and NTFS permissions.
-- Prefer domain security groups for access assignment.
-- Avoid broad write access unless it is required.
+- Use security groups to keep access management consistent.
+- Review share and NTFS permissions together; checking only one can give an incomplete picture.
+- Test permissions with a normal domain account, not an administrator account.
 - Keep file-screening exceptions limited and documented.
-- Ensure important shared data is included in a tested backup plan.
-- Do not publish real user names, sensitive file names, internal business documents, or personal data in repository screenshots.
+- Include shared data in the backup plan and verify that it can be restored.
+- Do not publish real user details or internal business files in screenshots.
 
-## 9. Outstanding Details
+## Details still to confirm
 
-Add these only after checking the original environment:
-
-- Departmental share names and UNC paths.
-- Exact share and NTFS ACLs.
-- FSRM file-screening mode, file groups, and exceptions.
+- Dev and HR share names and UNC paths.
+- Exact SMB and NTFS permissions.
+- FSRM screen mode, file groups, and exceptions.
 - Public share path and mapped drive letter.
-- Exact 2 GB quota implementation and scope.
-- Printer name, share name, driver, and enforcement method for monochrome output.
+- Scope and type of the 2 GB quota.
+- Printer name, share, driver, and monochrome enforcement method.
 
 ---
 
-**Environment:** Windows Server 2019 · Active Directory domain `FINAL.LOCAL`  
-**Related documents:** [Active Directory](02-active-directory.md) · [Group Policy and Security](03-group-policy-and-security.md) · [Hyper-V and Backup](06-hyper-v-and-backup.md)
+**Environment:** Windows Server 2019 · `FINAL.LOCAL`  
+**Related documentation:** [Active Directory](02-active-directory.md) · [Group Policy and Security](03-group-policy-and-security.md) · [Hyper-V and Backup](06-hyper-v-and-backup.md)
