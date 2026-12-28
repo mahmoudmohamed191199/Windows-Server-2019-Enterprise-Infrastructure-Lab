@@ -1,97 +1,83 @@
 # 06 – Hyper-V and Backup
 
-## 1. Overview
+## What I configured
 
-This document records the virtualization and backup tasks implemented in the Windows Server 2019 lab. The work covered the Hyper-V role, a Server Core virtual machine, Hyper-V Replica configuration, and a scheduled server backup.
+I installed the Hyper-V role on `PDC`, created a Windows Server Core virtual machine, and configured Hyper-V Replica with `ADC` as the replica target.
 
-Configuration details that were not retained—such as replica frequency, backup contents, retention, and restore-test results—are listed as items to verify.
+I also set up a daily server backup scheduled for 11:00 PM, using `ADC` as the destination. This part of the lab brought virtualization and recovery tasks into the same domain environment.
 
-## 2. Hyper-V Host and Virtual Machine
+The notes I retained do not include every VM setting, the Replica authentication and frequency, or the backup job details. Those items are listed below for verification.
 
-The recorded implementation is:
+## Hyper-V host and VM
 
 | Component | Recorded configuration |
 |---|---|
 | Hyper-V host | `PDC` |
 | Hyper-V role | Installed |
-| Virtual machine | Windows Server Core VM |
+| Guest VM | Windows Server Core |
 | Replica source | `PDC` |
 | Replica target | `ADC` |
 
-A Windows Server Core virtual machine was created on the Hyper-V host. The exact VM name, guest OS build, virtual switch, virtual processor count, memory allocation, and virtual disk configuration were not captured.
+I created a Server Core VM on the Hyper-V host. Its exact name, generation, CPU and memory allocation, virtual disk layout, and virtual switch were not recorded.
 
-### Administrative considerations
+When reviewing the VM, I would check its resources and network attachment as well as the host's available CPU, memory, and storage.
 
-- Confirm the VM's generation, startup memory, processor allocation, and virtual disk location.
-- Confirm the virtual switch type and which lab network it connects to.
-- Ensure the host has sufficient CPU, memory, and storage capacity.
-- Keep the VM configuration and virtual disks within the backup plan where required.
+## Hyper-V Replica
 
-## 3. Hyper-V Replica
+I configured Hyper-V Replica from `PDC` to `ADC` for the hosted VM.
 
-Hyper-V Replica was configured for the hosted virtual machine, with `PDC` recorded as the source and `ADC` as the replica target.
+Replica asynchronously copies changes from the primary VM to a replica host. It provides another recovery option, but it is not a replacement for independent backups. It can also copy unwanted changes or corruption, so a usable recovery point still needs to be confirmed.
 
-Hyper-V Replica asynchronously copies VM changes to a replica host. It is a replication capability for recovery scenarios; it is not a replacement for independent backups and does not by itself prove that a recovery point is usable.
-
-### Details to verify
+### Settings and health to check
 
 - Replica server configuration and authentication method.
-- Certificate-based or Kerberos authentication.
-- Replica frequency.
-- Initial replication completion and current replication health.
-- Recovery history configuration.
-- Whether planned failover or test failover was performed.
-- Whether the replica VM was successfully started and its services checked during a test.
+- Kerberos or certificate-based authentication.
+- Configured replication frequency.
+- Whether initial replication completed.
+- Current replication health and last replication time.
+- Recovery history settings.
+- Whether a test failover or planned failover was performed.
 
-Do not claim a successful failover or disaster-recovery test unless it was actually performed and its result recorded.
+A configured relationship does not prove that replication is healthy or that the replica VM can start successfully. I have not recorded a successful failover test in this repository.
 
-## 4. Scheduled Server Backup
+## Scheduled backup
 
-A daily server backup was configured with the following recorded schedule and destination:
+The backup schedule recorded for the lab is:
 
 | Setting | Recorded configuration |
 |---|---|
-| Source | Main server (`PDC`) |
-| Destination | Additional domain controller (`ADC`) |
+| Source | `PDC` |
+| Destination | `ADC` |
 | Schedule | Daily at 11:00 PM |
 | Backup type | Described in the lab notes as a full server backup |
 
-The exact backup utility, selected volumes, system-state inclusion, destination path, retention behavior, and job result were not captured.
+The exact backup utility, selected volumes, system-state inclusion, destination path, retention, and latest job result were not captured.
 
-### Backup design considerations
+A backup destination on another VM in the same lab is useful for practising the workflow, but it is not the same as an independent off-site or isolated recovery copy. In a real environment, backup access, retention, capacity, and protection against deletion or ransomware would also need to be considered.
 
-- Confirm that the destination has adequate free capacity.
-- Confirm that the destination is accessible and available when the scheduled job runs.
-- Review backup logs and event records for completion or errors.
-- Protect backup data with appropriate access controls.
-- Maintain a separate recovery copy where possible; a backup stored only within the same lab environment may share risks with that environment.
+## Commands to inspect the configuration
 
-## 5. Validation and Inspection
+Run these in an administrative PowerShell session on the relevant Hyper-V host or backup server.
 
-The following commands can help inspect the configuration. Run them with appropriate administrative privileges.
-
-### Inspect Hyper-V virtual machines
-
+**List virtual machines**
 ```powershell
 Get-VM
 Get-VM | Format-Table Name, State, Generation, Version
 ```
 
-### Inspect Hyper-V Replica configuration
-
+**Review Replica configuration and status**
 ```powershell
 Get-VMReplication
 Get-VMReplication | Format-List *
 ```
 
-### Inspect Hyper-V host settings
-
+**Inspect Hyper-V host and virtual switches**
 ```powershell
 Get-VMHost
 Get-VMSwitch
 ```
 
-### Inspect Windows Server Backup status
+**Inspect Windows Server Backup status**
 
 If the Windows Server Backup feature and PowerShell module are installed:
 
@@ -100,54 +86,53 @@ Get-WBJob
 Get-WBSummary
 ```
 
-Command availability and returned information depend on the installed feature and the backup configuration. Use the Windows Server Backup console and event logs as additional sources of evidence.
+The available output depends on the installed feature and the backup configuration. The Windows Server Backup console and event logs can provide additional details.
 
-## 6. Recovery Testing
+## Recovery testing
 
-A configured backup or replica is not sufficient evidence of recoverability. A controlled test should be performed where practical.
+I would treat recovery as a separate test, not assume it works because a schedule or Replica relationship exists.
 
-Suggested safe validation process:
+A controlled test should:
+1. Use a test VM or a suitable test dataset.
+2. Identify the backup or Replica recovery point to be checked.
+3. Run the supported test-failover or restore workflow in an isolated location.
+4. Confirm that the recovered VM or files are usable.
+5. Record the date, recovery point, steps, result, and any errors.
+6. Remove temporary test resources without affecting the original VM or backup data.
 
-1. Identify a non-production test VM or a suitable test dataset.
-2. Confirm the latest backup or replica recovery point.
-3. Perform a test recovery in an isolated environment or use the supported test-failover workflow.
-4. Confirm the recovered VM or files are usable.
-5. Record the test date, recovery point, steps, result, and any issues.
-6. Clean up test resources after confirming the original production/lab workload remains unaffected.
+Do not start an unplanned failover or restore over the original VM.
 
-Do not initiate an unplanned failover or restore over the original VM or backup data.
-
-## 7. Validation Checklist
+## Validation checklist
 
 - [ ] Confirm the Hyper-V role is installed on `PDC`.
-- [ ] Record the Server Core VM name and configuration.
+- [ ] Record the Server Core VM name, generation, and resources.
 - [ ] Record the virtual switch and network attachment.
-- [ ] Confirm the replica relationship points from `PDC` to `ADC`.
-- [ ] Record authentication method and replication frequency.
-- [ ] Check the current replication health and last replication time.
-- [ ] Confirm the daily backup schedule is set for 11:00 PM.
-- [ ] Record the backup tool, destination path, and selected backup items.
-- [ ] Review the latest backup job result and relevant event logs.
-- [ ] Perform and document a controlled restore or test-failover if possible.
+- [ ] Confirm the Replica relationship points from `PDC` to `ADC`.
+- [ ] Record the authentication method and replication frequency.
+- [ ] Check initial replication completion and current health.
+- [ ] Confirm the daily backup schedule is 11:00 PM.
+- [ ] Record the backup utility, destination path, and selected items.
+- [ ] Review the latest backup job result and event logs.
+- [ ] Perform and document a controlled restore or test failover, if possible.
 
-## 8. Key Operational Distinctions
+## Important distinctions
 
-- **Replication** maintains a copy of VM changes on another host; it can also replicate unwanted changes or corruption.
-- **Backup** preserves recovery points according to the configured backup policy.
-- **Failover** changes the workload to run from a replica; it should be planned and tested.
-- **Restore testing** confirms that backup data can actually be recovered.
+- **Replication** keeps a copy of VM changes on another host.
+- **Backup** preserves recovery points according to a backup policy.
+- **Failover** starts the workload from a replica.
+- **Restore testing** checks whether backup data can actually be recovered.
 
-These capabilities complement each other but are not interchangeable.
+These functions support recovery in different ways; none should be treated as proof that the others are working.
 
-## 9. Outstanding Details
+## Details still to confirm
 
 - VM name, generation, resources, virtual switch, and disk layout.
-- Hyper-V Replica authentication method, frequency, health, and recovery history.
-- Whether initial replication completed and whether a test/planned failover succeeded.
-- Backup utility, selected volumes/system state, destination path, retention, and latest job status.
-- Whether a restore test was completed successfully.
+- Replica authentication method, frequency, health, and recovery history.
+- Initial replication result and any test/planned failover result.
+- Backup utility, selected volumes and system state, destination path, and retention.
+- Latest backup job result and whether a restore test succeeded.
 
 ---
 
 **Environment:** Windows Server 2019 · Hyper-V · `PDC` to `ADC`  
-**Related documents:** [Infrastructure Overview](01-infrastructure-overview.md) · [File Services and Printing](05-file-services-and-printing.md)
+**Related documentation:** [Infrastructure Overview](01-infrastructure-overview.md) · [File Services and Printing](05-file-services-and-printing.md)
