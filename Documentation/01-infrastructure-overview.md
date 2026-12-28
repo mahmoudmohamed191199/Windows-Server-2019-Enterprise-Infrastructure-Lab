@@ -1,72 +1,71 @@
 # 01 – Infrastructure Overview
 
-## 1. Project Purpose
+## Project goal
 
-This project is a hands-on Windows Server 2019 infrastructure lab built to simulate core services commonly found in a small enterprise environment. It brings together centralized identity management, endpoint policy, name and address services, shared storage, printing, virtualization, and backup.
+I built this Windows Server 2019 lab to practise setting up and managing the services that support a small domain-based business network. Rather than treating each Windows Server role as a separate exercise, I connected the services in one environment so I could work with the relationships between identity, policy, DNS, DHCP, file access, virtualization, and recovery.
 
-The environment was deployed using VMware Workstation and a Host-Only virtual network. The lab is intended for learning and portfolio demonstration; it is not presented as a production deployment.
+The lab runs in VMware Workstation on a Host-Only virtual network. It is a learning and portfolio project, not a production deployment.
 
-## 2. Lab Environment
+## Lab environment
 
-| Component | Recorded configuration |
+| Component | Configuration |
 |---|---|
 | Virtualization platform | VMware Workstation |
-| Virtual network mode | Host-Only |
-| IPv4 subnet | `192.168.1.0/24` |
+| Network mode | Host-Only |
+| IPv4 network | `192.168.1.0/24` |
 | Domain | `FINAL.LOCAL` |
-| Primary server | `PDC` – `192.168.1.2/24` |
-| Additional domain controller | `ADC` – `192.168.1.3` |
-| Client | Domain-joined Windows client; exact address not recorded |
+| Primary Domain Controller | `PDC` – `192.168.1.2/24` |
+| Additional Domain Controller | `ADC` – `192.168.1.3` |
+| Client | Windows client joined to the domain |
 | Server operating system | Windows Server 2019 |
 
-The original lab brief listed `192.168.1.1` as the default gateway. Its device identity and whether it was actually configured on the Host-Only network have not been confirmed. It is therefore not represented as a router in the topology.
+The original lab brief included `192.168.1.1` as a default gateway. I have not confirmed the device behind that address or whether it was configured on the Host-Only network, so it is not shown as a router in the topology.
 
-## 3. Systems and Responsibilities
+## Servers and roles
 
-| System | Main responsibilities |
+| System | Role in the lab |
 |---|---|
-| PDC | Primary domain controller; AD DS, DNS, DHCP scope, IIS, and Hyper-V host |
-| ADC | Additional domain controller; DNS, DHCP failover partner, Hyper-V Replica target, and backup destination |
-| Domain client | Joined to `FINAL.LOCAL`; used to consume and validate domain services |
+| `PDC` | Primary Domain Controller; AD DS, DNS, DHCP scope, IIS, and Hyper-V host |
+| `ADC` | Additional Domain Controller; DNS, DHCP failover partner, Hyper-V Replica target, and backup destination |
+| Domain client | Joined to `FINAL.LOCAL`; used to access and check domain services |
 
-The exact distribution of every role and service should be checked against Server Manager on the original VMs if a role-level inventory is required.
+This table shows the intended role layout. The exact installed-role inventory can be confirmed from Server Manager on each VM.
 
-## 4. Network Design
+## Network layout
 
-All recorded lab systems were connected to the same VMware Host-Only network, using the `192.168.1.0/24` subnet.
+The PDC, ADC, and domain client are connected to the same VMware Host-Only network.
 
-Host-Only networking provides connectivity between the host and attached virtual machines, and between virtual machines on that virtual network. It does not provide Internet access by itself. Any external connectivity would require an additional configured path, which is outside the confirmed design recorded here.
+Host-Only networking allows communication between the host and the attached virtual machines, as well as between VMs on that network. It does not provide Internet access by itself. An additional NAT or bridged connection would be needed for external connectivity, but that is not part of the confirmed lab design.
 
-See [the network topology diagram](../Architecture/network-topology.mmd).
+[Open the network topology diagram](../Architecture/network-topology.mmd)
 
-## 5. Services Implemented
+## Services covered
 
-- **Identity:** Active Directory Domain Services, domain users and groups, Organizational Units, and an additional domain controller.
-- **Policy and security:** Group Policy settings for password/account lockout, remote access/support, and selected Windows restrictions.
-- **Network services:** DNS records and Round Robin; DHCP scope, exclusions, lease duration, and failover partner.
-- **Web:** IIS installation and default website configuration.
-- **File and print:** Departmental and public shares, access restrictions, file screening, quota, and printer restrictions.
+- **Identity management:** AD DS domain, departmental OUs, user accounts, security groups, and a second Domain Controller.
+- **Policy and security:** password policy, account lockout, Remote Desktop, Remote Assistance, and selected Windows restrictions through Group Policy.
+- **Network services:** DNS records and Round Robin, plus a DHCP scope, exclusions, lease duration, and failover partner.
+- **Web hosting:** IIS installation and a default website.
+- **File and print services:** departmental and public shares, access restrictions, file screening, quota configuration, and printer restrictions.
 - **Virtualization and recovery:** Hyper-V virtual machine, Hyper-V Replica configuration, and scheduled server backup.
 
-Detailed configuration notes are maintained in the numbered documents in this folder.
+The numbered documents explain each area in more detail.
 
-## 6. Documentation Accuracy
+## How to read the documentation
 
-This repository distinguishes between:
-- **Recorded configuration:** details captured from the completed lab requirements and user-confirmed implementation.
-- **To verify:** implementation metadata or test outcomes that were not captured and should not be guessed.
+I have separated the project notes into two types of information:
 
-The project does not claim successful failover, replication recovery, or restore testing unless evidence is added.
+- **Configured:** settings and tasks included in the lab implementation.
+- **Needs verification:** details or test results that were not captured and should be checked on the VMs before being reported as confirmed.
 
-## 7. Remaining Inventory Items
+For example, configuring a replication relationship is not the same as proving that replication is healthy. The same applies to DHCP failover and backup recovery. I have kept those distinctions in the relevant documents.
 
-If the original VMs are available, the following can be added later without requiring a large screenshot collection:
+## Details that can be added after another lab review
 
-- Exact VM names, Windows Server editions/builds, and resource allocations.
-- Exact Host-Only adapter name and host virtual-adapter address.
-- Confirmed status and ownership of `192.168.1.1`, if applicable.
-- Client hostname and DHCP lease.
-- Exported role and feature inventory.
+- VM specifications, Windows Server editions/builds, and resource allocations.
+- VMware virtual network adapter name and host-side address.
+- Client hostname and current DHCP lease.
+- Exact role inventory for each server.
+- Confirmation of the device or setting associated with `192.168.1.1`.
 
 ---
 
