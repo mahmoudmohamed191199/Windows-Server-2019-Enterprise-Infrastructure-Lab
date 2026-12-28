@@ -1,99 +1,86 @@
 # 04 – DNS and DHCP
 
-## 1. Overview
+## What I configured
 
-DNS and DHCP provide the core network services required by domain-joined systems. In this lab, DNS was configured for the `FINAL.LOCAL` environment, while DHCP supplied IPv4 configuration to client devices from a defined scope.
+I configured DNS and DHCP as the core network services for the `FINAL.LOCAL` lab. DHCP provides address configuration to clients, while DNS allows domain systems and services to be found by name.
 
-The additional domain controller (`ADC`) was configured as the DHCP failover partner. The precise failover mode and partner state are not included in the recorded project details and remain items to verify.
+I also configured `ADC` as the DHCP failover partner and created two address records for `www.final.local` to practise DNS Round Robin.
 
-## 2. DHCP Scope
+## DHCP scope
 
-The recorded DHCP scope configuration is:
+The scope values recorded for the lab are:
 
-| Setting | Value |
+| Setting | Configuration |
 |---|---|
-| Scope start address | `192.168.1.40` |
-| Scope end address | `192.168.1.230` |
+| Start address | `192.168.1.40` |
+| End address | `192.168.1.230` |
 | Excluded range | `192.168.1.80` – `192.168.1.85` |
 | Lease duration | 10 days |
-| DHCP failover partner | `ADC` |
+| Failover partner | `ADC` |
 
-The exclusion range prevents the DHCP server from leasing those addresses dynamically. The exact reservation list and DHCP option values were not captured.
-
-### DHCP address allocation
-
-The scope covers the configured range except for the excluded addresses. A client connected to the lab network can obtain its IPv4 configuration from DHCP, provided the server is authorized, the scope is active, and the client is on the appropriate network.
+The excluded range is reserved from dynamic allocation by this scope. Reservation details and the DHCP option values were not retained in the project notes.
 
 ### DHCP failover
 
-DHCP failover was configured with `ADC` as the partner server.
+I configured `ADC` as the DHCP failover partner. The exact relationship settings still need to be checked on the servers:
 
-The following settings should be checked in the DHCP console before documenting them as facts:
-
-- Failover relationship name.
-- Mode: Load Balance or Hot Standby.
-- Load-balance percentage or standby role, as applicable.
-- State-switched interval and any shared-secret configuration.
+- Relationship name.
+- Failover mode: Load Balance or Hot Standby.
+- Load-balance percentage or standby role.
+- State-switched interval.
 - Current relationship state and last communication status.
 
-Do not describe the environment as providing tested DHCP high availability until the partner relationship and failover behavior have been verified.
+The presence of a configured partner does not, by itself, prove that failover is healthy or that clients can continue receiving leases during an outage. I will only describe it as tested high availability after checking the relationship and performing a controlled test.
 
-## 3. DNS Configuration
+## DNS records and Round Robin
 
-DNS was configured to support name resolution in the domain environment.
-
-### DNS Round Robin
-
-Round Robin was configured for the host name:
+I configured DNS records for:
 
 `www.final.local`
 
-The two recorded IPv4 addresses are:
+| Record name | Type | Address |
+|---|---|---|
+| `www.final.local` | A | `192.168.1.2` |
+| `www.final.local` | A | `192.168.1.3` |
 
-| Host name | Address |
-|---|---|
-| `www.final.local` | `192.168.1.2` |
-| `www.final.local` | `192.168.1.3` |
+With multiple A records for the same hostname, DNS can return the addresses in a rotating order. This is useful for demonstrating basic DNS-based response distribution.
 
-With multiple address records for the same name, DNS can rotate the order of returned records across queries. DNS Round Robin is a basic response-distribution mechanism; it does not monitor server health and should not be described as application load balancing or automatic failover.
+DNS Round Robin is not a health-aware load balancer: it does not check whether either web server is available before returning its address. It should not be described as automatic application failover.
 
-The DNS zone type, record TTL, and exact record creation method were not captured.
+The zone type, replication scope, record TTL, and exact record creation method were not captured.
 
-## 4. Configuration and Validation Commands
+## Commands I would use to check the configuration
 
-Run these commands from a domain-connected Windows client or an administrative server as appropriate.
+Run these from a domain-connected client or an administrative server, as appropriate.
 
-### Inspect the client network configuration
-
+**Check the client's full network configuration**
 ```cmd
 ipconfig /all
 ```
 
-### Request a DHCP lease refresh
+**Renew a test client's DHCP lease**
+
+Only do this on a test client where a temporary loss of network connectivity is acceptable.
 
 ```cmd
 ipconfig /release
 ipconfig /renew
 ```
 
-Use these commands only on a test client where a temporary loss of network connectivity is acceptable.
-
-### Check DNS resolution
-
+**Query DNS**
 ```cmd
 nslookup www.final.local
 nslookup FINAL.LOCAL
 ```
 
-Repeat the `www.final.local` query several times if you want to observe whether the returned address order changes. Response order can vary due to resolver caching and client behavior, so a single response does not prove Round Robin operation.
+Repeated queries may help show the Round Robin response order. Resolver caching can affect the results, so one response is not enough to prove rotation.
 
-### Clear the local DNS resolver cache
-
+**Clear the local DNS cache**
 ```cmd
 ipconfig /flushdns
 ```
 
-### PowerShell: inspect DHCP scopes
+**Inspect DHCP scopes and leases**
 
 Run on a DHCP server with the DHCP PowerShell module installed:
 
@@ -103,60 +90,53 @@ Get-DhcpServerv4ExclusionRange -ScopeId 192.168.1.0
 Get-DhcpServerv4Lease -ScopeId 192.168.1.0
 ```
 
-The actual scope ID should be confirmed from the DHCP console before running scope-specific commands.
+The scope ID must be confirmed in the DHCP console first. The example above assumes the scope ID is `192.168.1.0`.
 
-### PowerShell: inspect DHCP failover
-
+**Inspect DHCP failover**
 ```powershell
 Get-DhcpServerv4Failover
 ```
 
-### PowerShell: inspect DNS records
-
-Run on a DNS server with the DnsServer module available:
-
+**Inspect DNS records**
 ```powershell
 Get-DnsServerResourceRecord -ZoneName "FINAL.LOCAL"
-Get-DnsServerResourceRecord -ZoneName "final.local" -Name "www"
+Get-DnsServerResourceRecord -ZoneName "FINAL.LOCAL" -Name "www"
 ```
 
-The second command assumes the `www` record is stored in the `FINAL.LOCAL` zone; confirm the actual zone and record name first.
+The second command assumes the `www` record is in the `FINAL.LOCAL` zone.
 
-## 5. Validation Checklist
+## Validation checklist
 
-- [ ] Confirm the DHCP scope is present and active.
-- [ ] Confirm the exclusion range is configured.
-- [ ] Confirm the lease duration is 10 days.
-- [ ] Confirm a test client receives an address from the intended scope.
-- [ ] Confirm the client receives the intended DNS server and other DHCP options.
-- [ ] Confirm `ADC` appears as the configured DHCP failover partner.
-- [ ] Record the actual DHCP failover mode and relationship state.
-- [ ] Confirm the `www.final.local` DNS records point to both recorded addresses.
+- [ ] Confirm the DHCP scope exists and is active.
+- [ ] Confirm the excluded range and 10-day lease.
+- [ ] Check that a test client receives an address from the intended scope.
+- [ ] Check the DNS server and other options received by the client.
+- [ ] Confirm `ADC` is listed as the failover partner.
+- [ ] Record the failover mode and relationship state.
+- [ ] Confirm both `www.final.local` A records exist.
 - [ ] Test name resolution from a domain client.
-- [ ] Record actual command output and any issues found.
+- [ ] Save the actual results and note any errors.
 
-## 6. Troubleshooting Notes
+## Troubleshooting notes
 
-| Symptom | Checks |
+| Symptom | First things I would check |
 |---|---|
-| Client receives an APIPA address (`169.254.x.x`) | Check virtual network attachment, DHCP service, scope activation, and whether the client can reach the DHCP server. |
-| Client receives an unexpected address | Check scope boundaries, exclusions, reservations, and other DHCP servers on the same network. |
-| Domain names do not resolve | Check client DNS settings, DNS service status, zone contents, and network connectivity to the DNS server. |
-| `www.final.local` returns an unexpected address | Inspect the A records, resolver cache, and the DNS server queried by the client. |
-| DHCP failover shows an unhealthy state | Inspect the relationship configuration, server connectivity, time synchronization, and DHCP event logs. |
+| Client receives an APIPA address (`169.254.x.x`) | VMware network attachment, DHCP service, scope activation, and client-to-server connectivity |
+| Client receives an unexpected address | Scope range, exclusions, reservations, and other DHCP servers on the same network |
+| Domain names do not resolve | Client DNS settings, DNS service, zone records, and connectivity to the DNS server |
+| `www.final.local` returns an unexpected address | A records, resolver cache, and which DNS server answered |
+| DHCP failover is unhealthy | Relationship settings, server connectivity, time synchronization, and DHCP event logs |
 
-## 7. Outstanding Details
+## Details still to confirm
 
-The following details are intentionally left open until checked on the original servers:
-
-- DHCP scope ID and scope name.
-- DHCP options, including router and DNS server options.
-- DHCP failover mode and relationship state.
+- DHCP scope name and confirmed scope ID.
+- DHCP options, including DNS servers and router option.
+- DHCP failover mode and current relationship state.
 - DNS zone type and replication scope.
-- DNS record TTL and whether the records are static.
-- Confirmed identity of `192.168.1.1`; it was listed in the lab brief as a gateway but has not been identified.
+- A-record TTL and whether the records are static.
+- Identity of `192.168.1.1`, which was listed as a gateway in the original lab brief but has not been identified.
 
 ---
 
 **Environment:** `FINAL.LOCAL` · VMware Host-Only · `192.168.1.0/24`  
-**Related documents:** [Infrastructure Overview](01-infrastructure-overview.md) · [Active Directory](02-active-directory.md)
+**Related documentation:** [Infrastructure Overview](01-infrastructure-overview.md) · [Active Directory](02-active-directory.md)
