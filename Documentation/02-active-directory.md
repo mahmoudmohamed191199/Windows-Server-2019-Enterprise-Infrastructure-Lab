@@ -1,4 +1,4 @@
-# 03 – Active Directory Domain Services (AD DS)
+# 02 – Active Directory Domain Services (AD DS)
 
 > **Project:** Windows Server 2019 – Enterprise Infrastructure Lab  
 > **Domain:** `FINAL.LOCAL`  
